@@ -70,7 +70,7 @@
                         </div>
                         <div>
                             <h1 class="text-base font-bold tracking-tight text-slate-900 leading-none">StudioBook</h1>
-                            <p class="text-xs text-slate-500 mt-0.5">Laurel Hoyt • Tatoo Artist • FairyGremlinn</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Laurel Hoyt • Tattoo Artist • FairyGremlinn</p>
                         </div>
                         <!-- Live Connection Status Badge -->
                         <button onclick="openSupabaseConfigModal()" id="connection-status-badge" title="Configure Supabase Backend" class="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 hover:bg-amber-100 transition">
@@ -217,7 +217,7 @@
 
                             <div>
                                 <label for="client-notes" class="block text-xs font-medium text-slate-700 mb-1">Appointment Details / Notes</label>
-                                <textarea id="client-notes" rows="2" placeholder="Describe your project, commission idea, or session goals..." class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition resize-none"></textarea>
+                                <textarea id="client-notes" rows="2" placeholder="Describe your tattoo idea, placement, size, or session goals..." class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition resize-none"></textarea>
                             </div>
 
                             <button type="submit" id="confirm-booking-btn" disabled class="w-full mt-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl shadow-xs transition flex items-center justify-center gap-2">
@@ -296,7 +296,7 @@
                 <form onsubmit="handleArtistSignIn(event)" class="space-y-4">
                     <div>
                         <label for="artist-login-email" class="block text-xs font-medium text-slate-700 mb-1">Artist Email</label>
-                        <input type="email" id="artist-login-email" required placeholder="elena@vance-studio.com" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                        <input type="email" id="artist-login-email" required placeholder="laurelofarc@gmail.com" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
                     </div>
                     <div>
                         <label for="artist-login-password" class="block text-xs font-medium text-slate-700 mb-1">Password</label>
@@ -529,7 +529,7 @@
             enabled: true,
             smsEnabled: false, // Held off for now
             edgeFunctionName: "send-resend-emails",
-            fromAddress: "StudioBook <onboarding@resend.dev>", // Replace with your verified Resend domain
+            fromAddress: "StudioBook <onboarding@resend.dev>", // Switch to bookings@yourdomain.com after domain verification
             resendApiKeyPlaceholder: "re_PLACEHOLDER_SET_IN_SUPABASE_SECRETS"
         };
 
@@ -539,9 +539,9 @@
         };
 
         const ARTIST_INFO = {
-            name: "Elena Vance",
-            email: "elena@vance-studio.com",
-            phone: "+1 (555) 987-6543"
+            name: "Laurel Hoyt",
+            email: "laurelofarc@gmail.com",
+            phone: ""
         };
 
         const PRESET_SLOTS = ["09:00", "10:30", "12:00", "13:30", "15:00", "16:30", "18:00"];
@@ -684,7 +684,7 @@
                     clientName: 'Maya Lin',
                     clientEmail: 'maya.lin@example.com',
                     clientPhone: '+1 (555) 310-4412',
-                    notes: 'Large botanical oil painting commission consultation.',
+                    notes: 'Fine-line botanical forearm tattoo consultation.',
                     status: 'confirmed',
                     reminderSent: false
                 }
@@ -1059,7 +1059,7 @@
                 managePanel.classList.add('hidden');
                 subBook.className = "px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-white text-slate-900 shadow-xs transition";
                 subManage.className = "px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5";
-                document.getElementById('client-header-title').textContent = "Book a Session with Elena Vance";
+                document.getElementById('client-header-title').textContent = `Book a Session with ${ARTIST_INFO.name}`;
                 document.getElementById('client-header-subtitle').textContent = "Select an available date and time slot to schedule your appointment.";
                 renderClientCalendar();
                 renderClientSlots();
@@ -1436,11 +1436,18 @@
             const exists = current.includes(time);
 
             if (isSupabaseConnected()) {
-                if (!state.artistUser) return;
-                if (exists) {
-                    await supabaseClient.from('availability').delete().match({ slot_date: dateKey, slot_time: time });
-                } else {
-                    await supabaseClient.from('availability').insert([{ slot_date: dateKey, slot_time: time }]);
+                if (!state.artistUser) {
+                    showToast("Sign In Required", "Please sign in as the artist to modify availability.", "Cancellation");
+                    return;
+                }
+                const { error } = exists
+                    ? await supabaseClient.from('availability').delete().match({ slot_date: dateKey, slot_time: time })
+                    : await supabaseClient.from('availability').insert([{ slot_date: dateKey, slot_time: time }]);
+
+                if (error) {
+                    console.error("Availability toggle error:", error);
+                    showToast("Database Error", error.message || "Could not update slot. Check Supabase SQL setup.", "Cancellation");
+                    return;
                 }
                 await syncPublicDataFromSupabase();
             } else {
@@ -1462,9 +1469,17 @@
             if (!dateKey) return;
 
             if (isSupabaseConnected()) {
-                if (!state.artistUser) return;
+                if (!state.artistUser) {
+                    showToast("Sign In Required", "Please sign in as the artist to modify availability.", "Cancellation");
+                    return;
+                }
                 const rows = STANDARD_DAY_SLOTS.map(t => ({ slot_date: dateKey, slot_time: t }));
-                await supabaseClient.from('availability').upsert(rows, { onConflict: 'slot_date,slot_time' });
+                const { error } = await supabaseClient.from('availability').upsert(rows, { onConflict: 'slot_date,slot_time' });
+                if (error) {
+                    console.error("Standard schedule error:", error);
+                    showToast("Database Error", error.message || "Could not apply schedule.", "Cancellation");
+                    return;
+                }
                 await syncPublicDataFromSupabase();
             } else {
                 const merged = Array.from(new Set([...(state.availability[dateKey] || []), ...STANDARD_DAY_SLOTS])).sort();
@@ -1480,8 +1495,16 @@
             if (!dateKey) return;
 
             if (isSupabaseConnected()) {
-                if (!state.artistUser) return;
-                await supabaseClient.from('availability').delete().eq('slot_date', dateKey);
+                if (!state.artistUser) {
+                    showToast("Sign In Required", "Please sign in as the artist to modify availability.", "Cancellation");
+                    return;
+                }
+                const { error } = await supabaseClient.from('availability').delete().eq('slot_date', dateKey);
+                if (error) {
+                    console.error("Clear day error:", error);
+                    showToast("Database Error", error.message || "Could not clear day.", "Cancellation");
+                    return;
+                }
                 await syncPublicDataFromSupabase();
             } else {
                 state.availability[dateKey] = [];
